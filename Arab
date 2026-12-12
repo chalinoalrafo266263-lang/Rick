@@ -1,0 +1,395 @@
+local players = game:GetService("Players")
+local runService = game:GetService("RunService")
+local marketplaceService = game:GetService("MarketplaceService")
+local teams = game:GetService("Teams")
+local currentCamera = workspace.CurrentCamera
+local localPlayer = players.LocalPlayer
+
+local targetEntities = { "Player" }
+local targetPart = "Head"
+local v1 = {}
+local v2 = {}
+local ignoreFriends = false
+local currentValue = false
+local v3 = true
+local currentValue2 = false
+local hitChance = 100
+local currentValue3 = true
+local fovRadius = 120
+local currentValue4 = false
+local wallCheck = true
+local showLine = true
+local showHeadCircle = true
+
+local circle
+local line
+local headCircle
+local HEAD_CIRCLE_RADIUS = 22
+
+pcall(function()
+  if Drawing then
+    circle = Drawing.new("Circle")
+    circle.Thickness = 4
+    circle.Color = Color3.fromRGB(255, 255, 255)
+    circle.Filled = false
+    circle.Radius = fovRadius
+    circle.Visible = false
+
+    line = Drawing.new("Line")
+    line.Color = Color3.fromRGB(255, 0, 0)
+    line.Thickness = 2
+    line.Visible = false
+
+    headCircle = Drawing.new("Circle")
+    headCircle.Thickness = 2
+    headCircle.Color = Color3.fromRGB(0, 255, 0)
+    headCircle.Filled = false
+    headCircle.Radius = HEAD_CIRCLE_RADIUS
+    headCircle.Visible = false
+  end
+end)
+
+local v5 = {}
+
+for _, p in pairs(players:GetPlayers()) do
+  if p ~= localPlayer then
+    task.spawn(function()
+      pcall(function() v5[p.UserId] = localPlayer:IsFriendsWith(p.UserId) end)
+    end)
+  end
+end
+
+players.PlayerAdded:Connect(function(p)
+  if p ~= localPlayer then
+    task.spawn(function()
+      pcall(function() v5[p.UserId] = localPlayer:IsFriendsWith(p.UserId) end)
+    end)
+  end
+end)
+
+players.PlayerRemoving:Connect(function(p)
+  v5[p.UserId] = nil
+end)
+
+local map = {}
+
+task.spawn(function()
+  while task.wait(3) do
+    if table.find(targetEntities, "Npc") then
+      local list = {}
+      for _, v in pairs(workspace:GetDescendants()) do
+        if v:IsA("Humanoid") and v.Health > 0
+          and v:GetState() ~= Enum.HumanoidStateType.Dead
+          and v.Parent and v.Parent:IsA("Model") then
+          local parent = v.Parent
+          if parent ~= localPlayer.Character and not players:GetPlayerFromCharacter(parent) then
+            table.insert(list, parent)
+          end
+        end
+      end
+      map = list
+    end
+  end
+end)
+
+local function f3(p1)
+  local viewportSize2 = currentCamera.ViewportSize
+  local vector = Vector2.new(viewportSize2.X / 2, viewportSize2.Y / 2)
+  local list2 = {}
+
+  if table.find(targetEntities, "Player") then
+    for _, value4 in pairs(players:GetPlayers()) do
+      if value4 ~= localPlayer then
+        if not (currentValue4 and localPlayer.Team ~= nil and value4.Team == localPlayer.Team) then
+          if not (ignoreFriends and v5[value4.UserId]) then
+            if not (#v2 > 0 and table.find(v2, value4.Name)) then
+              if not (#v1 > 0 and (value4.Team == nil or not table.find(v1, value4.Team.Name))) then
+                local character2 = value4.Character
+                if character2 then
+                  table.insert(list2, character2)
+                end
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+
+  if table.find(targetEntities, "Npc") then
+    for _, value5 in pairs(map) do
+      if value5 and value5.Parent then
+        table.insert(list2, value5)
+      end
+    end
+  end
+
+  local v11, v12
+
+  for _, value6 in pairs(list2) do
+    if not (currentValue and value6:FindFirstChildOfClass("ForceField")) then
+      local humanoid3 = value6:FindFirstChild("Humanoid")
+
+      if not (not humanoid3 or humanoid3.Health <= 0
+        or humanoid3:GetState() == Enum.HumanoidStateType.Dead) then
+        local head2
+
+        if p1 or targetPart == "Random" then
+          local list3 = {}
+          for _, value7 in ipairs({
+            "Head", "HumanoidRootPart", "UpperTorso", "LowerTorso", "Torso", "RightArm",
+            "LeftArm", "RightLeg", "LeftLeg",
+          }) do
+            local findFirstChild = value6:FindFirstChild(value7)
+            if findFirstChild then
+              table.insert(list3, findFirstChild)
+            end
+          end
+
+          if #list3 > 0 then
+            if p1 then
+              local huge = math.huge
+              for _, value8 in ipairs(list3) do
+                local screenPoint2, onScreen2 = currentCamera:WorldToViewportPoint(value8.Position)
+                if onScreen2 then
+                  local magnitude = (vector - Vector2.new(screenPoint2.X, screenPoint2.Y)).Magnitude
+                  if magnitude < huge then
+                    head2 = value8
+                    huge = magnitude
+                  end
+                end
+              end
+            else
+              head2 = list3[math.random(1, #list3)]
+            end
+          end
+        elseif targetPart == "Head" then
+          head2 = value6:FindFirstChild("Head")
+        elseif targetPart == "Torso" then
+          head2 = value6:FindFirstChild("Torso") or value6:FindFirstChild("UpperTorso")
+            or value6:FindFirstChild("HumanoidRootPart")
+        elseif targetPart == "HumanoidRootPart" then
+          head2 = value6:FindFirstChild("HumanoidRootPart")
+        end
+
+        if head2 then
+          local flag = true
+
+          if wallCheck then
+            local character3 = localPlayer.Character
+            if character3 then
+              local raycastParams = RaycastParams.new()
+              raycastParams.FilterDescendantsInstances = { character3, value6 }
+              raycastParams.FilterType = Enum.RaycastFilterType.Exclude
+
+              local raycast = workspace:Raycast(
+                currentCamera.CFrame.Position,
+                head2.Position - currentCamera.CFrame.Position,
+                raycastParams
+              )
+
+              if raycast and not raycast.Instance:IsDescendantOf(value6) then
+                flag = false
+              end
+            end
+          end
+
+          if flag then
+            local screenPoint3, onScreen3 = currentCamera:WorldToViewportPoint(head2.Position)
+            if onScreen3 then
+              local magnitude2 = (vector - Vector2.new(screenPoint3.X, screenPoint3.Y)).Magnitude
+              if magnitude2 <= fovRadius and magnitude2 <= (v12 or fovRadius) then
+                v11 = head2
+                v12 = magnitude2
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+
+  return v11
+end
+
+local instance2
+
+runService.Heartbeat:Connect(function()
+  if v3 then
+    local ok, result = pcall(f3, currentValue2)
+    if ok then instance2 = result end
+  else
+    instance2 = nil
+  end
+end)
+
+runService.RenderStepped:Connect(function()
+  if circle then
+    local vps = currentCamera.ViewportSize
+    circle.Position = Vector2.new(vps.X / 2, vps.Y / 2)
+    circle.Radius = fovRadius
+    circle.Thickness = 4
+    circle.Visible = currentValue3 and v3
+  end
+
+  local part = instance2
+  local character = part and part.Parent
+
+  if v3 and part and character then
+    local head = character:FindFirstChild("Head") or part
+    local sp, onScreen = currentCamera:WorldToViewportPoint(head.Position)
+
+    if onScreen then
+      local vps = currentCamera.ViewportSize
+      local from = Vector2.new(vps.X / 2, vps.Y / 2)
+      local to = Vector2.new(sp.X, sp.Y)
+
+      if line then
+        line.From = from
+        line.To = to
+        line.Visible = showLine
+      end
+
+      if headCircle then
+        headCircle.Position = to
+        headCircle.Radius = HEAD_CIRCLE_RADIUS
+        headCircle.Visible = showHeadCircle
+      end
+    else
+      if line then line.Visible = false end
+      if headCircle then headCircle.Visible = false end
+    end
+  else
+    if line then line.Visible = false end
+    if headCircle then headCircle.Visible = false end
+  end
+end)
+
+local v13
+
+pcall(function()
+  v13 = hookmetamethod(game, "__namecall", newcclosure(function(...)
+    local namecallmethod = getnamecallmethod()
+    local v14 = { ... }
+    local v15 = v3
+    local v16 = v15
+    local v17 = v14[1]
+
+    if v15 then
+      v16 = v17 == workspace and not checkcaller() and namecallmethod == "Raycast"
+    end
+
+    if v16 then
+      local instance3 = instance2
+      if instance3 and instance3.Parent then
+        if math.random(1, 100) <= hitChance then
+          local v18 = v14[2]
+          local unit = (instance3.Position - v18).Unit
+          v14[2] = v18
+          v14[3] = unit * 1000
+          return v13(unpack(v14))
+        end
+      end
+    end
+
+    return v13(...)
+  end))
+end)
+
+local WindUI = loadstring(game:HttpGet("https://github.com/Footagesus/WindUI/releases/latest/download/main.lua"))()
+
+local gameName = "Unknown Game"
+pcall(function()
+  gameName = marketplaceService:GetProductInfo(game.PlaceId).Name
+end)
+
+local Window = WindUI:CreateWindow({
+  Title = "rick | " .. gameName,
+  Icon = "crosshair",
+  Author = "rick",
+  Folder = "rick_config",
+  Size = UDim2.fromOffset(480, 400),
+  Transparent = true,
+  Theme = "Dark",
+  SideBarWidth = 180,
+  Background = "",
+  HasOutline = false,
+})
+
+local tab = Window:Tab({ Title = "Silent Aim", Icon = "crosshair" })
+local gunSection = tab:Section({ Title = "GUN" })
+
+gunSection:Toggle({
+  Title = "Silent Aim",
+  Default = v3,
+  Callback = function(state) v3 = state end,
+})
+
+gunSection:Slider({
+  Title = "FOV Size",
+  Value = { Min = 100, Max = 9999, Default = fovRadius },
+  Callback = function(value) fovRadius = value end,
+})
+
+gunSection:Toggle({
+  Title = "Show Line",
+  Default = showLine,
+  Callback = function(state) showLine = state end,
+})
+
+gunSection:Toggle({
+  Title = "Show Head Circle",
+  Default = showHeadCircle,
+  Callback = function(state) showHeadCircle = state end,
+})
+
+local targetSection = tab:Section({ Title = "Target" })
+
+targetSection:Toggle({
+  Title = "Nearest Part",
+  Desc = "Apunta a la parte más cercana del enemigo",
+  Default = currentValue2,
+  Callback = function(state) currentValue2 = state end,
+})
+
+targetSection:Dropdown({
+  Title = "Target Part",
+  Values = { "Head", "Torso", "Random" },
+  Value = "Head",
+  Multi = false,
+  Callback = function(option)
+    if type(option) == "table" then targetPart = option[1] else targetPart = option end
+  end,
+})
+
+local checksSection = tab:Section({ Title = "Checks" })
+
+checksSection:Slider({
+  Title = "Hit Chance",
+  Value = { Min = 0, Max = 100, Default = hitChance },
+  Callback = function(value) hitChance = value end,
+})
+
+checksSection:Toggle({
+  Title = "Wall Check",
+  Default = wallCheck,
+  Callback = function(state) wallCheck = state end,
+})
+
+checksSection:Toggle({
+  Title = "ForceField Check",
+  Default = currentValue,
+  Callback = function(state) currentValue = state end,
+})
+
+checksSection:Toggle({
+  Title = "Team Check (Ignore Allies)",
+  Default = currentValue4,
+  Callback = function(state) currentValue4 = state end,
+})
+
+checksSection:Toggle({
+  Title = "Ignore Friends",
+  Default = ignoreFriends,
+  Callback = function(state) ignoreFriends = state end,
+})
